@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Chat Streaming Demo</title>
+</head>
+<body>
+  <h1>Chat Streaming Demo</h1>
+
+  <label>System Prompt:</label><br />
+  <input id="systemPrompt" value="You are a helpful assistant." size="60" />
+  <br /><br />
+
+  <label>Temperature:</label><br />
+  <input id="temperature" type="number" step="0.1" value="0.7" />
+  <br /><br />
+
+  <label>Your Message:</label><br />
+  <textarea id="userMessage" rows="4" cols="60"></textarea>
+  <br /><br />
+
+  <button onclick="sendMessage()">Send</button>
+
+  <h2>Response</h2>
+  <pre id="output"></pre>
+
+  <script>
+    let chatHistory = [];
+
+    async function sendMessage() {
+      const userMessage = document.getElementById("userMessage").value;
+      const systemPrompt = document.getElementById("systemPrompt").value;
+      const temperature = parseFloat(document.getElementById("temperature").value);
+      const output = document.getElementById("output");
+
+      output.textContent = "";
+
+      chatHistory.push({ role: "user", content: userMessage });
+
+      const response = await fetch("http://127.0.0.1:8000/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          messages: chatHistory,
+          system_prompt: systemPrompt,
+          temperature: temperature
+        })
+      });
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let assistantMessage = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        assistantMessage += chunk;
+        output.textContent = assistantMessage;
+      }
+
+      chatHistory.push({ role: "assistant", content: assistantMessage });
+    }
+  </script>
+</body>
+</html>
